@@ -29,5 +29,5 @@ HTML, JavaScript, Groq API (Whisper + Llama 3.3), MediaRecorder API, PptxGenJS, 
 ## Future Work
 Speaker diarization, a real database backend, auto-email to attendees, offline mode with a local Whisper model.
 
-## Team
-Dharshini R, Iswarya T R, Al Ameera Shiefa S
+## Project By
+ Al Ameera Shiefa S
