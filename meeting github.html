@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Meeting Assistant</title>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f4f8; min-height: 100vh; }
+    #loginPage { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .login-box { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 360px; }
+    .login-box h2 { text-align: center; margin-bottom: 24px; color: #333; }
+    .login-box input { width: 100%; padding: 12px; margin-bottom: 16px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; }
+    .login-box button { width: 100%; padding: 13px; background: #4f46e5; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    .error { color: red; font-size: 13px; margin-top: 8px; text-align: center; }
+    #mainApp { display: none; max-width: 900px; margin: 0 auto; padding: 30px 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+    .header h1 { color: #333; }
+    .logout-btn { background: #ef4444; color: white; border: none; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .welcome { font-size: 14px; color: #666; margin-bottom: 4px; }
+    .controls { background: white; padding: 24px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 20px; }
+    .lang-select { margin-bottom: 16px; }
+    .lang-select label { font-size: 14px; color: #555; margin-right: 10px; }
+    .lang-select select { padding: 8px 14px; border-radius: 8px; border: 1px solid #ddd; font-size: 14px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button.start { background: #22c55e; color: white; padding: 13px 26px; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
+    button.stop { background: #ef4444; color: white; padding: 13px 26px; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; display: none; }
+    .status { margin-top: 14px; font-size: 14px; color: #666; }
+    .loader { display: none; color: #888; font-style: italic; margin-top: 10px; }
+    .notes-box { background: white; padding: 28px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); display: none; margin-bottom: 20px; }
+    .notes-box h2 { margin-bottom: 16px; color: #333; }
+    .notes-content { white-space: pre-wrap; font-size: 15px; line-height: 1.7; color: #444; }
+    .export-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    button.export { padding: 11px 22px; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; color: white; }
+    button.word { background: #2563eb; }
+    button.ppt { background: #d97706; }
+    button.email { background: #7c3aed; }
+
+    /* HISTORY */
+    .history-box { background: white; padding: 24px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 20px; }
+    .history-box h2 { color: #333; margin-bottom: 16px; }
+    .history-empty { color: #aaa; font-size: 14px; }
+    .history-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; cursor: pointer; transition: background 0.2s; display: flex; justify-content: space-between; align-items: center; }
+    .history-item:hover { background: #f0f4f8; }
+    .history-item-left { flex: 1; }
+    .history-item-date { font-size: 13px; color: #888; margin-bottom: 4px; }
+    .history-item-preview { font-size: 14px; color: #444; }
+    .history-delete { background: #fee2e2; color: #ef4444; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; margin-left: 10px; }
+    .history-clear { background: #fee2e2; color: #ef4444; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<div id="loginPage">
+  <div class="login-box">
+    <h2>🎙 Meeting Assistant</h2>
+    <input type="text" id="username" placeholder="Username" />
+    <input type="password" id="password" placeholder="Password" />
+    <button onclick="doLogin()">Login</button>
+    <p class="error" id="loginError"></p>
+  </div>
+</div>
+
+<div id="mainApp">
+  <div class="header">
+    <div>
+      <p class="welcome" id="welcomeText"></p>
+      <h1>🎙 Meeting Assistant</h1>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">Logout</button>
+  </div>
+
+  <div class="controls">
+    <div class="lang-select">
+      <label>Notes Language:</label>
+      <select id="notesLang">
+        <option value="english">English</option>
+        <option value="tamil">Tamil</option>
+        <option value="both">Both (Tamil + English)</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="start" id="startBtn" onclick="startRecording()">🎙 Start Recording</button>
+      <button class="stop" id="stopBtn" onclick="stopRecording()">⏹ Stop & Generate Notes</button>
+    </div>
+    <p class="status" id="status">Ready to record.</p>
+    <p class="loader" id="loader">⏳ Generating notes... please wait...</p>
+  </div>
+
+  <div class="notes-box" id="notesBox">
+    <h2>📋 Meeting Notes</h2>
+    <div class="notes-content" id="notesContent"></div>
+    <div class="export-row">
+      <button class="export word" onclick="downloadWord()">📄 Download Word</button>
+      <button class="export ppt" onclick="downloadPPT()">📊 Download PPT</button>
+      <button class="export email" onclick="sendEmail()">📧 Send Email</button>
+    </div>
+  </div>
+
+  <div class="history-box">
+    <h2>🕒 Meeting History</h2>
+    <div id="historyList"></div>
+    <button class="history-clear" onclick="clearAllHistory()">🗑 Clear All History</button>
+  </div>
+</div>
+
+<script>
+const GROQ_KEY = "YOUR_GROQ_KEY_HERE";
+
+const USERS = {
+  "demo":      "demo123",
+};
+
+let currentUser = "";
+let mediaRecorder;
+let audioChunks = [];
+let lastNotes = "";
+
+function doLogin() {
+  const u = document.getElementById("username").value.trim().toLowerCase();
+  const p = document.getElementById("password").value.trim();
+  if (USERS[u] && USERS[u] === p) {
+    currentUser = u;
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("mainApp").style.display = "block";
+    document.getElementById("welcomeText").innerText = "Welcome, " + u.charAt(0).toUpperCase() + u.slice(1) + "!";
+    loadHistory();
+  } else {
+    document.getElementById("loginError").innerText = "Invalid username or password.";
+  }
+}
+
+function doLogout() {
+  currentUser = "";
+  document.getElementById("loginPage").style.display = "flex";
+  document.getElementById("mainApp").style.display = "none";
+  document.getElementById("username").value = "";
+  document.getElementById("password").value = "";
+  document.getElementById("notesBox").style.display = "none";
+  document.getElementById("status").innerText = "Ready to record.";
+}
+
+async function startRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream);
+  audioChunks = [];
+  mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+  mediaRecorder.start();
+  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("stopBtn").style.display = "inline-block";
+  document.getElementById("status").innerText = "🔴 Recording... speak now!";
+}
+
+async function stopRecording() {
+  mediaRecorder.stop();
+  document.getElementById("stopBtn").style.display = "none";
+  document.getElementById("status").innerText = "Processing audio...";
+  document.getElementById("loader").style.display = "block";
+  mediaRecorder.onstop = async () => {
+    const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+    const transcript = await transcribe(audioBlob);
+    const notes = await generateNotes(transcript);
+    lastNotes = notes;
+    showNotes(notes);
+    saveToHistory(notes);
+  };
+}
+
+async function transcribe(audioBlob) {
+  const formData = new FormData();
+  formData.append("file", audioBlob, "recording.webm");
+  formData.append("model", "whisper-large-v3");
+  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${GROQ_KEY}` },
+    body: formData
+  });
+  const data = await res.json();
+  return data.text || "Transcription failed";
+}
+
+async function generateNotes(transcript) {
+  const lang = document.getElementById("notesLang").value;
+  let instruction = "";
+  if (lang === "tamil") {
+    instruction = "Generate the meeting notes ONLY in Tamil language.";
+  } else if (lang === "both") {
+    instruction = "Generate the meeting notes in both Tamil and English. Show each section first in Tamil, then in English below it.";
+  } else {
+    instruction = "Generate the meeting notes in English.";
+  }
+
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${GROQ_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      messages: [{
+        role: "user",
+        content: `You are a meeting assistant. The transcript may be in Tamil, English, or mixed Tamil-English. Understand it fully and ${instruction}
+
+Structure the notes with:
+1. SUMMARY
+2. SPEAKERS
+3. KEY TOPICS DISCUSSED
+4. ACTION ITEMS
+5. DECISIONS MADE
+
+Transcript:
+${transcript}`
+      }],
+      max_tokens: 2000
+    })
+  });
+  const data = await res.json();
+  if (data.choices && data.choices[0]) {
+    return data.choices[0].message.content;
+  } else {
+    return "Error: " + (data.error?.message || "Something went wrong");
+  }
+}
+
+function showNotes(notes) {
+  document.getElementById("loader").style.display = "none";
+  document.getElementById("notesBox").style.display = "block";
+  document.getElementById("notesContent").innerText = notes;
+  document.getElementById("status").innerText = "✅ Notes ready!";
+  document.getElementById("startBtn").style.display = "inline-block";
+}
+
+// HISTORY FUNCTIONS
+function saveToHistory(notes) {
+  const key = "meeting_history_" + currentUser;
+  const history = JSON.parse(localStorage.getItem(key) || "[]");
+  history.unshift({
+    id: Date.now(),
+    date: new Date().toLocaleString(),
+    preview: notes.substring(0, 80) + "...",
+    notes: notes
+  });
+  // Keep only last 20 meetings
+  if (history.length > 20) history.pop();
+  localStorage.setItem(key, JSON.stringify(history));
+  loadHistory();
+}
+
+function loadHistory() {
+  const key = "meeting_history_" + currentUser;
+  const history = JSON.parse(localStorage.getItem(key) || "[]");
+  const listEl = document.getElementById("historyList");
+
+  if (history.length === 0) {
+    listEl.innerHTML = '<p class="history-empty">No meetings recorded yet.</p>';
+    return;
+  }
+
+  listEl.innerHTML = history.map(item => `
+    <div class="history-item">
+      <div class="history-item-left" onclick="viewHistory('${item.id}')">
+        <div class="history-item-date">📅 ${item.date}</div>
+        <div class="history-item-preview">${item.preview}</div>
+      </div>
+      <button class="history-delete" onclick="deleteHistory(${item.id})">Delete</button>
+    </div>
+  `).join("");
+}
+
+function viewHistory(id) {
+  const key = "meeting_history_" + currentUser;
+  const history = JSON.parse(localStorage.getItem(key) || "[]");
+  const item = history.find(h => h.id == id);
+  if (item) {
+    lastNotes = item.notes;
+    showNotes(item.notes);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function deleteHistory(id) {
+  const key = "meeting_history_" + currentUser;
+  let history = JSON.parse(localStorage.getItem(key) || "[]");
+  history = history.filter(h => h.id != id);
+  localStorage.setItem(key, JSON.stringify(history));
+  loadHistory();
+}
+
+function clearAllHistory() {
+  if (confirm("Delete all meeting history?")) {
+    localStorage.removeItem("meeting_history_" + currentUser);
+    loadHistory();
+  }
+}
+
+function downloadWord() {
+  const blob = new Blob([lastNotes], { type: "application/msword" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "meeting_notes.doc";
+  a.click();
+}
+
+function downloadPPT() {
+  try {
+    const pptx = new PptxGenJS();
+    pptx.layout = "LAYOUT_WIDE";
+    const titleSlide = pptx.addSlide();
+    titleSlide.addText("Meeting Notes", { x: 1, y: 2, w: 8, h: 2, fontSize: 36, bold: true, color: "4f46e5", align: "center" });
+    titleSlide.addText(new Date().toLocaleDateString(), { x: 1, y: 3.5, w: 8, h: 1, fontSize: 18, color: "888888", align: "center" });
+    const sections = lastNotes.split(/\n(?=\*\*|\d\.)/);
+    sections.forEach(section => {
+      if (!section.trim()) return;
+      const lines = section.split("\n");
+      const heading = lines[0].replace(/\*\*/g, "").trim();
+      const content = lines.slice(1).join("\n").trim();
+      if (!content) return;
+      const slide = pptx.addSlide();
+      slide.addText(heading, { x: 0.5, y: 0.3, w: 9, h: 0.8, fontSize: 22, bold: true, color: "4f46e5" });
+      slide.addText(content, { x: 0.5, y: 1.3, w: 9, h: 4.5, fontSize: 14, color: "333333", wrap: true, valign: "top" });
+    });
+    pptx.writeFile({ fileName: "meeting_notes.pptx" });
+  } catch(e) {
+    alert("PPT error: " + e.message);
+  }
+}
+
+function sendEmail() {
+  const subject = encodeURIComponent("Meeting Notes - " + new Date().toLocaleDateString());
+  const body = encodeURIComponent(lastNotes);
+  window.open(`mailto:?subject=${subject}&body=${body}`);
+}
+</script>
+</body>
+</html>
